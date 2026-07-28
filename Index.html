@@ -8,9 +8,9 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Merriweather:wght@300;700&display=swap" rel="stylesheet">
     
-    <!-- Chosen Palette: Warm Neutrals with Semantic Accents (Stone background, Emerald for Nature, Rose for Fossil Fuels, Sky for Synthetic Gases) -->
+    <!-- Chosen Palette: Warm Neutrals with Semantic Accents (Stone background, Emerald for Nature, Rose for Fossil Fuels, Sky for Synthetic Gases, Violet for AI) -->
     
-    <!-- Application Structure Plan: The application uses a tabbed dashboard structure. This allows users to consume the complex, multi-faceted topic of greenhouse drivers in digestible, distinct modules without overwhelming scrolling. The "Visión General" sets the baseline (GWP), and subsequent tabs drill down into the four main anthropogenic drivers (Fossil Fuels, Deforestation, Agriculture, Fluorinated Gases), directly matching the source report's core themes. Interactive toggles and hover states are used to reveal deeper layers of information (like the dual nature of deforestation or the specific agricultural gases) to promote active engagement rather than passive reading. -->
+    <!-- Application Structure Plan: The application uses a tabbed dashboard structure. This allows users to consume the complex, multi-faceted topic of greenhouse drivers in digestible, distinct modules without overwhelming scrolling. The "Visión General" sets the baseline (GWP), and subsequent tabs drill down into the four main anthropogenic drivers (Fossil Fuels, Deforestation, Agriculture, Fluorinated Gases). A dedicated "Asistente IA ✨" tab plus embedded AI widgets in existing sections allow users to ask questions, simplify complex concepts, evaluate climate policy scenarios, and design mitigation plans in real-time powered by Gemini 2.5 Flash. -->
     
     <!-- Visualization & Content Choices: 
     1. GWP Comparison -> Goal: Compare -> Viz: Bar Chart (Log Scale) -> Interaction: Tooltips -> Justification: GWP values vary drastically (1 to 23500); a log scale bar chart is the only way to effectively compare CO2 with SF6 visually. -> Library: Chart.js
@@ -18,6 +18,7 @@
     3. Deforestation -> Goal: Explain Process -> Viz: Interactive HTML/CSS Flip Cards -> Interaction: Hover to reveal -> Justification: Best illustrates the "Double Impact" (Sink vs Source) concept without using SVGs. -> Library: HTML/CSS/Tailwind
     4. Agriculture -> Goal: Compare/Inform -> Viz: Interactive Content Toggle -> Interaction: Click tabs -> Justification: Separates CH4 and N2O logic cleanly, allowing focused reading on sources and mitigation. -> Library: Vanilla JS + HTML
     5. Fluorinated Gases -> Goal: Compare -> Viz: Horizontal Bar Chart -> Interaction: Tooltips -> Justification: Highlights the extreme atmospheric lifespans (up to 3200 years) effectively. -> Library: Chart.js 
+    6. AI Assistant & Widgets -> Goal: Explain & Analyze -> Viz: Interactive Prompts & Dynamic Responses -> Interaction: Natural language queries, dropdown selections, button triggers -> Justification: Empowers user to query specific report facts, simulate climate policies, and get custom explanations. -> Library: Gemini API (gemini-2.5-flash-preview-09-2025)
     -->
     
     <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
@@ -53,6 +54,18 @@
         .flip-card-front, .flip-card-back { position: absolute; width: 100%; height: 100%; -webkit-backface-visibility: hidden; backface-visibility: hidden; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 2rem; border-radius: 1rem; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1); }
         .flip-card-front { background-color: #d1fae5; color: #065f46; border: 2px solid #34d399;}
         .flip-card-back { background-color: #fee2e2; color: #991b1b; transform: rotateY(180deg); border: 2px solid #f87171;}
+
+        .ai-loading-spinner {
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top: 3px solid #ffffff;
+            width: 18px;
+            height: 18px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            vertical-align: middle;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
     </style>
 </head>
 <body class="antialiased min-h-screen flex flex-col">
@@ -60,20 +73,22 @@
     <header class="bg-stone-900 text-stone-50 py-12 px-4 text-center shadow-lg">
         <div class="max-w-4xl mx-auto">
             <h1 class="text-4xl md:text-5xl font-bold mb-4">El Motor del Cambio Climático</h1>
-            <p class="text-lg md:text-xl font-light text-stone-300">Exploración interactiva de los forzamientos radiativos y las causas antropogénicas que intensifican el efecto invernadero.</p>
+            <p class="text-lg md:text-xl font-light text-stone-300">Exploración interactiva de los forzamientos radiativos y las causas antropogénicas con asistencia inteligente de IA.</p>
         </div>
     </header>
 
     <main class="flex-grow max-w-6xl mx-auto w-full p-4 md:p-8">
         
         <nav class="flex flex-wrap justify-center gap-2 mb-10 bg-white p-2 rounded-xl shadow-sm border border-stone-200">
-            <button onclick="openTab('tab-general')" id="btn-general" class="tab-btn active px-6 py-3 rounded-lg font-semibold text-stone-600 bg-stone-100 hover:bg-stone-200 transition-colors">Visión General</button>
-            <button onclick="openTab('tab-fosiles')" id="btn-fosiles" class="tab-btn px-6 py-3 rounded-lg font-semibold text-stone-600 hover:bg-rose-50 hover:text-rose-700 transition-colors">Fósiles 🏭</button>
-            <button onclick="openTab('tab-bosques')" id="btn-bosques" class="tab-btn px-6 py-3 rounded-lg font-semibold text-stone-600 hover:bg-emerald-50 hover:text-emerald-700 transition-colors">Deforestación 🌳</button>
-            <button onclick="openTab('tab-agro')" id="btn-agro" class="tab-btn px-6 py-3 rounded-lg font-semibold text-stone-600 hover:bg-amber-50 hover:text-amber-700 transition-colors">Agropecuario 🐄</button>
-            <button onclick="openTab('tab-fluor')" id="btn-fluor" class="tab-btn px-6 py-3 rounded-lg font-semibold text-stone-600 hover:bg-sky-50 hover:text-sky-700 transition-colors">Gases Fluorados ❄️</button>
+            <button onclick="openTab('tab-general')" id="btn-general" class="tab-btn active px-5 py-3 rounded-lg font-semibold text-stone-600 bg-stone-100 hover:bg-stone-200 transition-colors">Visión General</button>
+            <button onclick="openTab('tab-fosiles')" id="btn-fosiles" class="tab-btn px-5 py-3 rounded-lg font-semibold text-stone-600 hover:bg-rose-50 hover:text-rose-700 transition-colors">Fósiles 🏭</button>
+            <button onclick="openTab('tab-bosques')" id="btn-bosques" class="tab-btn px-5 py-3 rounded-lg font-semibold text-stone-600 hover:bg-emerald-50 hover:text-emerald-700 transition-colors">Deforestación 🌳</button>
+            <button onclick="openTab('tab-agro')" id="btn-agro" class="tab-btn px-5 py-3 rounded-lg font-semibold text-stone-600 hover:bg-amber-50 hover:text-amber-700 transition-colors">Agropecuario 🐄</button>
+            <button onclick="openTab('tab-fluor')" id="btn-fluor" class="tab-btn px-5 py-3 rounded-lg font-semibold text-stone-600 hover:bg-sky-50 hover:text-sky-700 transition-colors">Gases Fluorados ❄️</button>
+            <button onclick="openTab('tab-ia')" id="btn-ia" class="tab-btn px-5 py-3 rounded-lg font-bold text-violet-700 bg-violet-50 hover:bg-violet-100 transition-colors border border-violet-200 shadow-sm">Asistente IA ✨</button>
         </nav>
 
+        <!-- SECCIÓN 1: VISIÓN GENERAL -->
         <section id="tab-general" class="tab-content active bg-white rounded-2xl shadow-sm border border-stone-200 p-6 md:p-10">
             <div class="mb-8">
                 <h2 class="text-3xl font-bold text-stone-800 mb-4">La Medida del Impacto: Potencial de Calentamiento Global (GWP)</h2>
@@ -100,8 +115,45 @@
                     <p class="text-center text-xs text-stone-400 mt-4">Nota: Escala logarítmica utilizada para visualizar la extrema diferencia entre CO₂ y SF₆.</p>
                 </div>
             </div>
+
+            <!-- Widget IA: Explicador Adaptativo -->
+            <div class="mt-10 p-6 bg-violet-50 rounded-2xl border border-violet-200 shadow-sm">
+                <h3 class="text-xl font-bold text-violet-900 mb-2 flex items-center gap-2">
+                    Explicador Adaptativo de Conceptos
+                </h3>
+                <p class="text-violet-800 text-sm mb-4">Usa el modelo Gemini para traducir cualquier concepto técnico del informe al formato que te sea más fácil de comprender.</p>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                    <div>
+                        <label class="block text-xs font-bold text-violet-900 mb-1">Concepto a Explicar:</label>
+                        <select id="ai-concept-select" class="w-full p-2.5 bg-white border border-violet-200 rounded-lg text-sm text-stone-700">
+                            <option value="Potencial de Calentamiento Global (GWP)">Potencial de Calentamiento Global (GWP)</option>
+                            <option value="Forzamiento Radiativo Positivo">Forzamiento Radiativo Positivo</option>
+                            <option value="Sumidero de Carbono vs Fuente Emisora">Sumidero vs Fuente de Carbono</option>
+                            <option value="Persistencia Atmosférica y Vida Media">Persistencia Atmosférica de Gases</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-violet-900 mb-1">Nivel / Estilo:</label>
+                        <select id="ai-audience-select" class="w-full p-2.5 bg-white border border-violet-200 rounded-lg text-sm text-stone-700">
+                            <option value="un niño de 10 años usando una analogía cotidiana">Para un niño de 10 años (Analogía)</option>
+                            <option value="un estudiante universitario de primer año con enfoque científico claro">Nivel Universitario</option>
+                            <option value="un creador de políticas públicas buscando concisión ejecutiva">Resumen Ejecutivo / Políticas</option>
+                            <option value="un poema o historia corta didáctica">Poema / Fábula Didáctica</option>
+                        </select>
+                    </div>
+                    <div class="flex items-end">
+                        <button onclick="generateConceptExplanation()" id="btn-explain-ai" class="w-full py-2.5 px-4 bg-violet-600 hover:bg-violet-700 text-white font-semibold rounded-lg shadow transition-colors flex items-center justify-center gap-2">
+                            <span>✨ Explicar con IA</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="ai-explain-output" class="hidden p-4 bg-white rounded-xl border border-violet-200 text-stone-800 text-sm leading-relaxed"></div>
+            </div>
         </section>
 
+        <!-- SECCIÓN 2: COMBUSTIBLES FÓSILES -->
         <section id="tab-fosiles" class="tab-content bg-white rounded-2xl shadow-sm border border-stone-200 p-6 md:p-10">
             <div class="mb-8">
                 <h2 class="text-3xl font-bold text-rose-700 mb-4">Combustibles Fósiles: El Motor Principal 🏭</h2>
@@ -133,13 +185,29 @@
                     <p class="text-stone-600 text-sm text-center mt-6">Casi el 90% del Dióxido de Carbono emitido por la humanidad proviene de oxidar hidrocarburos sepultados hace millones de años.</p>
                 </div>
             </div>
+
+            <!-- Widget IA: Evaluador de Medidas de Transición -->
+            <div class="mt-10 p-6 bg-rose-50 rounded-2xl border border-rose-200 shadow-sm">
+                <h3 class="text-xl font-bold text-rose-900 mb-2">Evaluador de Medidas de Transición Energética</h3>
+                <p class="text-rose-800 text-sm mb-4">Escribe una propuesta de política energética y Gemini evaluará su viabilidad e impacto en la reducción de CO₂.</p>
+
+                <div class="flex flex-col md:flex-row gap-3 mb-4">
+                    <input type="text" id="policy-input" placeholder="Ej: Sustituir el 50% de las centrales térmicas de carbón por energía eólica y solar en 5 años." class="flex-grow p-3 bg-white border border-rose-200 rounded-lg text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-rose-500">
+                    <button onclick="evaluatePolicy()" id="btn-policy-ai" class="py-3 px-6 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-lg shadow transition-colors flex items-center justify-center gap-2 whitespace-nowrap">
+                        <span>✨ Evaluar Impacto</span>
+                    </button>
+                </div>
+
+                <div id="policy-output" class="hidden p-4 bg-white rounded-xl border border-rose-200 text-stone-800 text-sm leading-relaxed"></div>
+            </div>
         </section>
 
+        <!-- SECCIÓN 3: DEFORESTACIÓN -->
         <section id="tab-bosques" class="tab-content bg-white rounded-2xl shadow-sm border border-stone-200 p-6 md:p-10">
             <div class="mb-8">
                 <h2 class="text-3xl font-bold text-emerald-700 mb-4">El Doble Impacto de la Deforestación 🌳</h2>
                 <p class="text-stone-600 leading-relaxed text-lg">
-                    Aquí se explica la dinámica biológica de los bosques y el ciclo del carbono. La deforestación no es solo la pérdida de un ecosistema, es un ataque en dos frentes al clima global. <strong> Clic (o toca) sobre las tarjetas abajo</strong> para revelar cómo un bosque pasa de ser un aliado climático a una fuente de contaminación severa.
+                    Aquí se explica la dinámica biológica de los bosques y el ciclo del carbono. La deforestación no es solo la pérdida de un ecosistema, es un ataque en dos frentes al clima global. <strong> Pasa el cursor (o toca) sobre las tarjetas abajo</strong> para revelar cómo un bosque pasa de ser un aliado climático a una fuente de contaminación severa.
                 </p>
             </div>
 
@@ -150,7 +218,7 @@
                             <div class="text-6xl mb-4">🌲</div>
                             <h3 class="text-2xl font-bold mb-2">Bosque Intacto</h3>
                             <p class="text-lg">Acción climática natural</p>
-                            <span class="mt-4 px-4 py-1 bg-emerald-600 text-white rounded-full text-sm">Clic</span>
+                            <span class="mt-4 px-4 py-1 bg-emerald-600 text-white rounded-full text-sm">Pasa el cursor</span>
                         </div>
                         <div class="flip-card-back bg-emerald-50">
                             <h3 class="text-2xl font-bold mb-4">Sumidero de Carbono</h3>
@@ -165,7 +233,7 @@
                             <div class="text-6xl mb-4">🔥</div>
                             <h3 class="text-2xl font-bold mb-2">Bosque Talado</h3>
                             <p class="text-lg">Consecuencia de la deforestación</p>
-                            <span class="mt-4 px-4 py-1 bg-rose-600 text-white rounded-full text-sm">Clic para ver mas</span>
+                            <span class="mt-4 px-4 py-1 bg-rose-600 text-white rounded-full text-sm">Pasa el cursor</span>
                         </div>
                         <div class="flip-card-back">
                             <h3 class="text-2xl font-bold mb-4">Doble Amenaza Climática</h3>
@@ -179,6 +247,7 @@
             </div>
         </section>
 
+        <!-- SECCIÓN 4: SECTOR AGROPECUARIO -->
         <section id="tab-agro" class="tab-content bg-white rounded-2xl shadow-sm border border-stone-200 p-6 md:p-10">
             <div class="mb-8">
                 <h2 class="text-3xl font-bold text-amber-700 mb-4">Emisiones del Sector Agropecuario 🐄</h2>
@@ -235,8 +304,32 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Widget IA: Asesor Biotecnológico Agricola -->
+            <div class="mt-10 p-6 bg-amber-50 rounded-2xl border border-amber-200 shadow-sm">
+                <h3 class="text-xl font-bold text-amber-900 mb-2">Asesor Biotecnológico Agrícola IA</h3>
+                <p class="text-amber-800 text-sm mb-4">Selecciona un escenario de producción agropecuaria para generar un plan de mitigación biotecnológica personalizado.</p>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                    <div class="md:col-span-2">
+                        <select id="agro-scenario-select" class="w-full p-3 bg-white border border-amber-200 rounded-lg text-sm text-stone-800">
+                            <option value="Sistema de rotación Arroz-Pastura con alto uso de fertilizante nitrogenado">Rotación Arroz-Pastura (Emisiones altas de N2O y CH4)</option>
+                            <option value="Ganadería bovina extensiva con alimentación basada únicamente en pastos nativos">Ganadería bovina de carne (Metano por fermentación entérica)</option>
+                            <option value="Cultivo intensivo de maíz con fertilizantes sintéticos urea e hiper-nitrificación">Cultivo intensivo de cereales (Emisión acelerada de N2O por denitrificación)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <button onclick="generateAgroPlan()" id="btn-agro-ai" class="w-full py-3 px-4 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-lg shadow transition-colors flex items-center justify-center gap-2">
+                            <span>✨ Generar Plan Microbiológico</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="agro-output" class="hidden p-4 bg-white rounded-xl border border-amber-200 text-stone-800 text-sm leading-relaxed"></div>
+            </div>
         </section>
 
+        <!-- SECCIÓN 5: GASES FLUORADOS -->
         <section id="tab-fluor" class="tab-content bg-white rounded-2xl shadow-sm border border-stone-200 p-6 md:p-10">
             <div class="mb-8">
                 <h2 class="text-3xl font-bold text-sky-700 mb-4">Gases Fluorados e Industria Sintética ❄️</h2>
@@ -266,10 +359,52 @@
             </div>
         </section>
 
+        <!-- SECCIÓN 6: ASISTENTE IA CLIMÁTICO (DEDICADA) -->
+        <section id="tab-ia" class="tab-content bg-white rounded-2xl shadow-sm border border-stone-200 p-6 md:p-10">
+            <div class="mb-6">
+                <h2 class="text-3xl font-bold text-violet-800 mb-2 flex items-center gap-3">
+                    Centro de Inteligencia Climática IA 🧠
+                </h2>
+                <p class="text-stone-600 leading-relaxed text-lg">
+                    Realiza consultas abiertas sobre los 6 informes de referencia, evalúa tus conocimientos mediante casos de estudio generados dinámicamente o solicita síntesis detalladas sobre causas del efecto invernadero antropogénico.
+                </p>
+            </div>
+
+            <!-- Sub-módulo 1: Chat/Consulta de Informes -->
+            <div class="bg-stone-50 p-6 rounded-2xl border border-stone-200 mb-8">
+                <h3 class="font-bold text-lg text-stone-800 mb-2">Consulta Directa a las Fuentes</h3>
+                <p class="text-xs text-stone-500 mb-4">Haz cualquier pregunta relativa a las fuentes (Naciones Unidas, EPA, NASA, IPCC, SciELO, FONTAGRO).</p>
+                
+                <div class="flex flex-col md:flex-row gap-3 mb-4">
+                    <input type="text" id="user-query-input" placeholder="Ej: ¿Qué relación hay entre el cultivo de arroz y las emisiones de metano?" class="flex-grow p-3 bg-white border border-stone-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-violet-500">
+                    <button onclick="askClimateAI()" id="btn-ask-ai" class="py-3 px-6 bg-violet-600 hover:bg-violet-700 text-white font-semibold rounded-xl shadow transition-colors flex items-center justify-center gap-2 whitespace-nowrap">
+                        <span>✨ Consultar IA</span>
+                    </button>
+                </div>
+
+                <div id="ai-query-output" class="hidden p-5 bg-white rounded-xl border border-violet-100 text-stone-800 text-sm leading-relaxed shadow-inner"></div>
+            </div>
+
+            <!-- Sub-módulo 2: Creador de Casos de Estudio Interactivas -->
+            <div class="bg-gradient-to-r from-violet-50 to-indigo-50 p-6 rounded-2xl border border-violet-200">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
+                    <div>
+                        <h3 class="font-bold text-lg text-violet-950">Generador de Dilemas y Casos de Estudio</h3>
+                        <p class="text-xs text-violet-800">Crea un dilema real de gestión ambiental para poner a prueba tu capacidad de toma de decisiones.</p>
+                    </div>
+                    <button onclick="generateDilemma()" id="btn-dilemma-ai" class="py-2.5 px-5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow transition-colors flex items-center justify-center gap-2 whitespace-nowrap">
+                        <span>✨ Crear Caso de Estudio</span>
+                    </button>
+                </div>
+
+                <div id="ai-dilemma-output" class="hidden p-5 bg-white rounded-xl border border-indigo-200 text-stone-800 text-sm leading-relaxed"></div>
+            </div>
+        </section>
+
     </main>
 
     <footer class="bg-stone-900 text-stone-400 py-6 text-center text-sm">
-        <p>Diego Fernando Tulcan Silva</p>
+        <p>Síntesis de Información Interactiva - Ciencias Ambientales | Impulsado por Gemini 2.5 Flash</p>
     </footer>
 
     <script>
@@ -280,6 +415,196 @@
             fosiles: false,
             fluor: false
         };
+
+        // System Prompt for Climate Domain Accuracy based on provided sources
+        const CLIMATE_SYSTEM_PROMPT = `Eres un científico experto en cambio climático y física de la atmósfera, especializado en las causas antropogénicas del efecto invernadero. 
+Tus respuestas deben basarse estrictamente en la evidencia científica consolidada por organismos como la NASA, la US EPA, el IPCC (Sexto Informe AR6), las Naciones Unidas y proyectos biotecnológicos como FONTAGRO (relacionados con inoculantes nosZ).
+Mantén un tono didáctico, preciso, profesional y alentador. Usa formato Markdown limpio con negritas y viñetas cuando corresponda.`;
+
+        // Robust Gemini API Call Function with Exponential Backoff
+        async function callGeminiAPI(prompt, systemInstruction = CLIMATE_SYSTEM_PROMPT) {
+            const apiKey = "";
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }]
+            };
+            
+            if (systemInstruction) {
+                payload.systemInstruction = { parts: [{ text: systemInstruction }] };
+            }
+
+            const delays = [1000, 2000, 4000, 8000, 16000];
+            
+            for (let i = 0; i <= delays.length; i++) {
+                try {
+                    const response = await fetch(url, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(payload)
+                    });
+                    
+                    if (!response.ok) {
+                        throw new Error(`Error HTTP ${response.status}`);
+                    }
+                    
+                    const data = await response.json();
+                    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (text) {
+                        return text;
+                    }
+                    throw new Error("Respuesta vacía del servidor.");
+                } catch (error) {
+                    if (i === delays.length) {
+                        throw new Error("No se pudo conectar con el servicio de Inteligencia Artificial tras varios intentos. Por favor, verifica tu conexión e inténtalo de nuevo.");
+                    }
+                    await new Promise(res => setTimeout(res, delays[i]));
+                }
+            }
+        }
+
+        // Helper to render markdown nicely as simple HTML
+        function parseMarkdown(text) {
+            let html = text
+                .replace(/^### (.*$)/gim, '<h3 class="font-bold text-lg text-stone-900 mt-3 mb-1">$1</h3>')
+                .replace(/^## (.*$)/gim, '<h2 class="font-bold text-xl text-stone-900 mt-4 mb-2">$1</h2>')
+                .replace(/^# (.*$)/gim, '<h1 class="font-bold text-2xl text-stone-900 mt-4 mb-2">$1</h1>')
+                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                .replace(/^\* (.*$)/gim, '<li class="ml-4 list-disc">$1</li>')
+                .replace(/^- (.*$)/gim, '<li class="ml-4 list-disc">$1</li>')
+                .replace(/\n\n/g, '<br><br>');
+            return html;
+        }
+
+        // Feature 1: Adaptive Concept Explainer
+        async function generateConceptExplanation() {
+            const concept = document.getElementById('ai-concept-select').value;
+            const audience = document.getElementById('ai-audience-select').value;
+            const outputDiv = document.getElementById('ai-explain-output');
+            const btn = document.getElementById('btn-explain-ai');
+
+            outputDiv.classList.remove('hidden');
+            outputDiv.innerHTML = '<div class="flex items-center gap-2 text-violet-700 font-medium"><span class="ai-loading-spinner border-violet-600"></span> Generando explicación adaptada...</div>';
+            btn.disabled = true;
+
+            const prompt = `Por favor explica el concepto de "${concept}" adaptándolo específicamente para ${audience}. Asegúrate de resaltar por qué es relevante para entender las causas antropogénicas del efecto invernadero.`;
+
+            try {
+                const responseText = await callGeminiAPI(prompt);
+                outputDiv.innerHTML = parseMarkdown(responseText);
+            } catch (err) {
+                outputDiv.innerHTML = `<span class="text-rose-600 font-medium">⚠️ ${err.message}</span>`;
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // Feature 2: Policy Evaluator
+        async function evaluatePolicy() {
+            const policyInput = document.getElementById('policy-input').value.trim();
+            const outputDiv = document.getElementById('policy-output');
+            const btn = document.getElementById('btn-policy-ai');
+
+            if (!policyInput) {
+                alert('Por favor escribe una medida o propuesta para evaluar.');
+                return;
+            }
+
+            outputDiv.classList.remove('hidden');
+            outputDiv.innerHTML = '<div class="flex items-center gap-2 text-rose-700 font-medium"><span class="ai-loading-spinner border-rose-600"></span> Analizando impacto radiativo y viabilidad...</div>';
+            btn.disabled = true;
+
+            const prompt = `Evalúa la siguiente medida de política climática/energética: "${policyInput}".
+Estructura tu análisis en:
+1. **Reducción estimada de GEI / Impacto climático**: (GWP afectado, disminución de CO2/CH4/N2O)
+2. **Ventajas clave y viabilidad**:
+3. **Desafíos técnicos o económicos a considerar**:`;
+
+            try {
+                const responseText = await callGeminiAPI(prompt);
+                outputDiv.innerHTML = parseMarkdown(responseText);
+            } catch (err) {
+                outputDiv.innerHTML = `<span class="text-rose-600 font-medium">⚠️ ${err.message}</span>`;
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // Feature 3: Agricultural Biotechnological Advisor
+        async function generateAgroPlan() {
+            const scenario = document.getElementById('agro-scenario-select').value;
+            const outputDiv = document.getElementById('agro-output');
+            const btn = document.getElementById('btn-agro-ai');
+
+            outputDiv.classList.remove('hidden');
+            outputDiv.innerHTML = '<div class="flex items-center gap-2 text-amber-700 font-medium"><span class="ai-loading-spinner border-amber-600"></span> Diseñando plan microbiológico de mitigación...</div>';
+            btn.disabled = true;
+
+            const prompt = `Diseña un plan de mitigación biotecnológica para el siguiente escenario agropecuario: "${scenario}".
+Enfócate en:
+1. **Identificación de los gases de efecto invernadero involucrados** ($CH_4$ o $N_2O$) y su mecanismo biológico.
+2. **Estrategia microbiológica o de biofertilización recomendada** (ej. uso de inoculantes microbianos como rizobios con gen nosZ o bio-digestores).
+3. **Beneficio doble para el productor**: Productividad del suelo vs Reducción de huella de carbono.`;
+
+            try {
+                const responseText = await callGeminiAPI(prompt);
+                outputDiv.innerHTML = parseMarkdown(responseText);
+            } catch (err) {
+                outputDiv.innerHTML = `<span class="text-rose-600 font-medium">⚠️ ${err.message}</span>`;
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // Feature 4: Free-form Report AI Query
+        async function askClimateAI() {
+            const query = document.getElementById('user-query-input').value.trim();
+            const outputDiv = document.getElementById('ai-query-output');
+            const btn = document.getElementById('btn-ask-ai');
+
+            if (!query) {
+                alert('Por favor escribe una consulta.');
+                return;
+            }
+
+            outputDiv.classList.remove('hidden');
+            outputDiv.innerHTML = '<div class="flex items-center gap-2 text-violet-700 font-medium"><span class="ai-loading-spinner border-violet-600"></span> Analizando fuentes científicas y sintetizando respuesta...</div>';
+            btn.disabled = true;
+
+            const prompt = `Responde a la siguiente consulta sobre las causas antropogénicas del efecto invernadero basándote en los conocimientos consolidados de la física del clima: "${query}".`;
+
+            try {
+                const responseText = await callGeminiAPI(prompt);
+                outputDiv.innerHTML = parseMarkdown(responseText);
+            } catch (err) {
+                outputDiv.innerHTML = `<span class="text-rose-600 font-medium">⚠️ ${err.message}</span>`;
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // Feature 5: Interactive Dilemma Case Generator
+        async function generateDilemma() {
+            const outputDiv = document.getElementById('ai-dilemma-output');
+            const btn = document.getElementById('btn-dilemma-ai');
+
+            outputDiv.classList.remove('hidden');
+            outputDiv.innerHTML = '<div class="flex items-center gap-2 text-indigo-700 font-medium"><span class="ai-loading-spinner border-indigo-600"></span> Planteando caso de estudio y dilema de gestión...</div>';
+            btn.disabled = true;
+
+            const prompt = `Genera un caso de estudio o dilema ético/ambiental breve (150 palabras) sobre la gestión de emisiones antropogénicas (puede ser sobre deforestación, transición de combustibles fósiles, uso de fertilizantes nitrogenados o sustitución de gases fluorados).
+Incluye 2 opciones de acción para la persona que toma la decisión y explica brevemente los pros y contras climáticos de cada una.`;
+
+            try {
+                const responseText = await callGeminiAPI(prompt);
+                outputDiv.innerHTML = parseMarkdown(responseText);
+            } catch (err) {
+                outputDiv.innerHTML = `<span class="text-rose-600 font-medium">⚠️ ${err.message}</span>`;
+            } finally {
+                btn.disabled = false;
+            }
+        }
 
         // Navigation Logic
         function openTab(tabId) {
@@ -294,6 +619,7 @@
                 if(btn.id === 'btn-bosques') btn.classList.remove('bg-emerald-50', 'text-emerald-700');
                 if(btn.id === 'btn-agro') btn.classList.remove('bg-amber-50', 'text-amber-700');
                 if(btn.id === 'btn-fluor') btn.classList.remove('bg-sky-50', 'text-sky-700');
+                if(btn.id === 'btn-ia') { btn.classList.remove('bg-violet-200'); btn.classList.add('bg-violet-50'); }
             });
             
             const activeBtn = document.getElementById(`btn-${tabId.split('-')[1]}`);
@@ -305,6 +631,7 @@
             if(tabId === 'tab-bosques') activeBtn.classList.add('bg-emerald-50', 'text-emerald-700');
             if(tabId === 'tab-agro') activeBtn.classList.add('bg-amber-50', 'text-amber-700');
             if(tabId === 'tab-fluor') activeBtn.classList.add('bg-sky-50', 'text-sky-700');
+            if(tabId === 'tab-ia') activeBtn.classList.add('bg-violet-200');
 
             // Update content visibility
             document.querySelectorAll('.tab-content').forEach(content => {
