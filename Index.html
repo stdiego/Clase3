@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Explorador del Efecto Invernadero Antropogénico</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Merriweather:wght@300;700&display=swap" rel="stylesheet">
+    
+    <!-- Chosen Palette: Warm Neutrals with Semantic Accents (Stone background, Emerald for Nature, Rose for Fossil Fuels, Sky for Synthetic Gases) -->
+    
+    <!-- Application Structure Plan: The application uses a tabbed dashboard structure. This allows users to consume the complex, multi-faceted topic of greenhouse drivers in digestible, distinct modules without overwhelming scrolling. The "Visión General" sets the baseline (GWP), and subsequent tabs drill down into the four main anthropogenic drivers (Fossil Fuels, Deforestation, Agriculture, Fluorinated Gases), directly matching the source report's core themes. Interactive toggles and hover states are used to reveal deeper layers of information (like the dual nature of deforestation or the specific agricultural gases) to promote active engagement rather than passive reading. -->
+    
+    <!-- Visualization & Content Choices: 
+    1. GWP Comparison -> Goal: Compare -> Viz: Bar Chart (Log Scale) -> Interaction: Tooltips -> Justification: GWP values vary drastically (1 to 23500); a log scale bar chart is the only way to effectively compare CO2 with SF6 visually. -> Library: Chart.js
+    2. Fossil Fuels -> Goal: Inform/Proportions -> Viz: Doughnut Charts -> Interaction: Hover tooltips -> Justification: Clearly shows the dominating percentages (75% and 90%) of fossil fuels. -> Library: Chart.js
+    3. Deforestation -> Goal: Explain Process -> Viz: Interactive HTML/CSS Flip Cards -> Interaction: Hover to reveal -> Justification: Best illustrates the "Double Impact" (Sink vs Source) concept without using SVGs. -> Library: HTML/CSS/Tailwind
+    4. Agriculture -> Goal: Compare/Inform -> Viz: Interactive Content Toggle -> Interaction: Click tabs -> Justification: Separates CH4 and N2O logic cleanly, allowing focused reading on sources and mitigation. -> Library: Vanilla JS + HTML
+    5. Fluorinated Gases -> Goal: Compare -> Viz: Horizontal Bar Chart -> Interaction: Tooltips -> Justification: Highlights the extreme atmospheric lifespans (up to 3200 years) effectively. -> Library: Chart.js 
+    -->
+    
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #fafaf9; color: #292524; }
+        h1, h2, h3, .serif-font { font-family: 'Merriweather', serif; }
+        .chart-container { 
+            position: relative; 
+            width: 100%; 
+            max-width: 800px; 
+            margin-left: auto; 
+            margin-right: auto; 
+            height: 50vh; 
+            max-height: 400px; 
+        }
+        .small-chart-container {
+            position: relative; 
+            width: 100%; 
+            max-width: 400px; 
+            margin-left: auto; 
+            margin-right: auto; 
+            height: 30vh; 
+            max-height: 250px;
+        }
+        .tab-content { display: none; animation: fadeIn 0.5s ease-in-out; }
+        .tab-content.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .flip-card { background-color: transparent; width: 100%; height: 300px; perspective: 1000px; }
+        .flip-card-inner { position: relative; width: 100%; height: 100%; text-align: center; transition: transform 0.6s; transform-style: preserve-3d; }
+        .flip-card:hover .flip-card-inner { transform: rotateY(180deg); }
+        .flip-card-front, .flip-card-back { position: absolute; width: 100%; height: 100%; -webkit-backface-visibility: hidden; backface-visibility: hidden; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 2rem; border-radius: 1rem; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1); }
+        .flip-card-front { background-color: #d1fae5; color: #065f46; border: 2px solid #34d399;}
+        .flip-card-back { background-color: #fee2e2; color: #991b1b; transform: rotateY(180deg); border: 2px solid #f87171;}
+    </style>
+</head>
+<body class="antialiased min-h-screen flex flex-col">
+
+    <header class="bg-stone-900 text-stone-50 py-12 px-4 text-center shadow-lg">
+        <div class="max-w-4xl mx-auto">
+            <h1 class="text-4xl md:text-5xl font-bold mb-4">El Motor del Cambio Climático</h1>
+            <p class="text-lg md:text-xl font-light text-stone-300">Exploración interactiva de los forzamientos radiativos y las causas antropogénicas que intensifican el efecto invernadero.</p>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-6xl mx-auto w-full p-4 md:p-8">
+        
+        <nav class="flex flex-wrap justify-center gap-2 mb-10 bg-white p-2 rounded-xl shadow-sm border border-stone-200">
+            <button onclick="openTab('tab-general')" id="btn-general" class="tab-btn active px-6 py-3 rounded-lg font-semibold text-stone-600 bg-stone-100 hover:bg-stone-200 transition-colors">Visión General</button>
+            <button onclick="openTab('tab-fosiles')" id="btn-fosiles" class="tab-btn px-6 py-3 rounded-lg font-semibold text-stone-600 hover:bg-rose-50 hover:text-rose-700 transition-colors">Fósiles 🏭</button>
+            <button onclick="openTab('tab-bosques')" id="btn-bosques" class="tab-btn px-6 py-3 rounded-lg font-semibold text-stone-600 hover:bg-emerald-50 hover:text-emerald-700 transition-colors">Deforestación 🌳</button>
+            <button onclick="openTab('tab-agro')" id="btn-agro" class="tab-btn px-6 py-3 rounded-lg font-semibold text-stone-600 hover:bg-amber-50 hover:text-amber-700 transition-colors">Agropecuario 🐄</button>
+            <button onclick="openTab('tab-fluor')" id="btn-fluor" class="tab-btn px-6 py-3 rounded-lg font-semibold text-stone-600 hover:bg-sky-50 hover:text-sky-700 transition-colors">Gases Fluorados ❄️</button>
+        </nav>
+
+        <section id="tab-general" class="tab-content active bg-white rounded-2xl shadow-sm border border-stone-200 p-6 md:p-10">
+            <div class="mb-8">
+                <h2 class="text-3xl font-bold text-stone-800 mb-4">La Medida del Impacto: Potencial de Calentamiento Global (GWP)</h2>
+                <p class="text-stone-600 leading-relaxed text-lg">
+                    Esta sección introduce el concepto fundamental del <strong>Forzamiento Radiativo Positivo</strong> y el <strong>GWP</strong>. No todos los gases calientan la atmósfera por igual. El GWP mide cuánta energía atrapa una tonelada de un gas en comparación con el Dióxido de Carbono (CO₂) en un periodo de 100 años. Explora el gráfico para entender por qué gases emitidos en menores cantidades pueden ser climáticamente devastadores.
+                </p>
+            </div>
+
+            <div class="grid md:grid-cols-3 gap-8 items-center">
+                <div class="md:col-span-1 space-y-6">
+                    <div class="bg-stone-50 p-6 rounded-xl border border-stone-200">
+                        <h3 class="font-bold text-xl mb-2">Efecto Antropogénico</h3>
+                        <p class="text-stone-600 text-sm">La inyección masiva de CO₂, CH₄, N₂O y gases sintéticos altera la retención de radiación infrarroja, generando un desequilibrio térmico.</p>
+                    </div>
+                    <div class="bg-stone-50 p-6 rounded-xl border border-stone-200">
+                        <h3 class="font-bold text-xl mb-2">GWP de Referencia</h3>
+                        <p class="text-stone-600 text-sm">El <strong>CO₂ tiene un GWP de 1</strong>. Es el gas base. Todos los demás gases se miden como múltiplos de su capacidad para atrapar calor.</p>
+                    </div>
+                </div>
+                <div class="md:col-span-2">
+                    <div class="chart-container">
+                        <canvas id="gwpChart"></canvas>
+                    </div>
+                    <p class="text-center text-xs text-stone-400 mt-4">Nota: Escala logarítmica utilizada para visualizar la extrema diferencia entre CO₂ y SF₆.</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-fosiles" class="tab-content bg-white rounded-2xl shadow-sm border border-stone-200 p-6 md:p-10">
+            <div class="mb-8">
+                <h2 class="text-3xl font-bold text-rose-700 mb-4">Combustibles Fósiles: El Motor Principal 🏭</h2>
+                <p class="text-stone-600 leading-relaxed text-lg">
+                    En esta sección analizamos la mayor causa antropogénica del cambio climático: la combustión de carbón, petróleo y gas. Al interactuar con los gráficos, comprenderás el peso abrumador que tienen los combustibles fósiles tanto en las emisiones totales de Gases de Efecto Invernadero (GEI) como, específicamente, en las de CO₂.
+                </p>
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-10">
+                <div class="bg-rose-50 p-6 rounded-2xl border border-rose-100 flex flex-col items-center">
+                    <h3 class="text-xl font-bold text-rose-900 mb-6 text-center">Emisiones Totales Mundiales de GEI</h3>
+                    <div class="small-chart-container w-full relative">
+                        <canvas id="ghgChart"></canvas>
+                        <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                            <span class="text-3xl font-bold text-rose-600">75%</span>
+                        </div>
+                    </div>
+                    <p class="text-rose-800 text-sm text-center mt-6">Los combustibles fósiles representan más de 3/4 partes de todas las emisiones globales (incluyendo todos los sectores y gases).</p>
+                </div>
+
+                <div class="bg-stone-50 p-6 rounded-2xl border border-stone-200 flex flex-col items-center">
+                    <h3 class="text-xl font-bold text-stone-800 mb-6 text-center">Emisiones Antropogénicas de CO₂</h3>
+                    <div class="small-chart-container w-full relative">
+                        <canvas id="co2Chart"></canvas>
+                        <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                            <span class="text-3xl font-bold text-stone-600">90%</span>
+                        </div>
+                    </div>
+                    <p class="text-stone-600 text-sm text-center mt-6">Casi el 90% del Dióxido de Carbono emitido por la humanidad proviene de oxidar hidrocarburos sepultados hace millones de años.</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-bosques" class="tab-content bg-white rounded-2xl shadow-sm border border-stone-200 p-6 md:p-10">
+            <div class="mb-8">
+                <h2 class="text-3xl font-bold text-emerald-700 mb-4">El Doble Impacto de la Deforestación 🌳</h2>
+                <p class="text-stone-600 leading-relaxed text-lg">
+                    Aquí se explica la dinámica biológica de los bosques y el ciclo del carbono. La deforestación no es solo la pérdida de un ecosistema, es un ataque en dos frentes al clima global. <strong> Clic (o toca) sobre las tarjetas abajo</strong> para revelar cómo un bosque pasa de ser un aliado climático a una fuente de contaminación severa.
+                </p>
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-8 mt-10">
+                <div class="flip-card">
+                    <div class="flip-card-inner">
+                        <div class="flip-card-front">
+                            <div class="text-6xl mb-4">🌲</div>
+                            <h3 class="text-2xl font-bold mb-2">Bosque Intacto</h3>
+                            <p class="text-lg">Acción climática natural</p>
+                            <span class="mt-4 px-4 py-1 bg-emerald-600 text-white rounded-full text-sm">Clic</span>
+                        </div>
+                        <div class="flip-card-back bg-emerald-50">
+                            <h3 class="text-2xl font-bold mb-4">Sumidero de Carbono</h3>
+                            <p class="text-emerald-900">Mediante la fotosíntesis, los árboles absorben CO₂ de la atmósfera y lo transforman en <strong>biomasa estructural</strong> (troncos, raíces, hojas). Mantienen el equilibrio atrapando el carbono de forma segura.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flip-card">
+                    <div class="flip-card-inner">
+                        <div class="flip-card-front" style="background-color: #fff1f2; color: #be123c; border-color: #f43f5e;">
+                            <div class="text-6xl mb-4">🔥</div>
+                            <h3 class="text-2xl font-bold mb-2">Bosque Talado</h3>
+                            <p class="text-lg">Consecuencia de la deforestación</p>
+                            <span class="mt-4 px-4 py-1 bg-rose-600 text-white rounded-full text-sm">Pasa el cursor</span>
+                        </div>
+                        <div class="flip-card-back">
+                            <h3 class="text-2xl font-bold mb-4">Doble Amenaza Climática</h3>
+                            <ul class="text-left text-rose-900 list-disc pl-5 space-y-2">
+                                <li><strong>Pérdida de Sumidero:</strong> Se interrumpe permanentemente la absorción de CO₂ atmosférico.</li>
+                                <li><strong>Fuente Emisora:</strong> Al quemar o descomponer la madera y alterar el suelo, todo el carbono biológico almacenado se oxida y se libera masivamente a la atmósfera.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-agro" class="tab-content bg-white rounded-2xl shadow-sm border border-stone-200 p-6 md:p-10">
+            <div class="mb-8">
+                <h2 class="text-3xl font-bold text-amber-700 mb-4">Emisiones del Sector Agropecuario 🐄</h2>
+                <p class="text-stone-600 leading-relaxed text-lg">
+                    Esta sección desglosa las emisiones biológicas complejas derivadas de nuestra producción de alimentos. A diferencia del CO₂ fósil, la agricultura emite gases con mayor GWP derivados de procesos microbiológicos y digestivos. <strong>Selecciona los botones a continuación</strong> para explorar los dos gases principales, sus fuentes y las innovadoras estrategias biotecnológicas de mitigación.
+                </p>
+            </div>
+
+            <div class="flex flex-col md:flex-row gap-6">
+                <div class="md:w-1/3 flex flex-col gap-4">
+                    <button onclick="showAgroInfo('ch4')" id="btn-ch4" class="agro-btn w-full text-left px-6 py-4 rounded-xl font-bold text-lg border-2 border-amber-500 bg-amber-500 text-white transition-all shadow-md">
+                        Metano (CH₄)
+                    </button>
+                    <button onclick="showAgroInfo('n2o')" id="btn-n2o" class="agro-btn w-full text-left px-6 py-4 rounded-xl font-bold text-lg border-2 border-stone-200 bg-white text-stone-600 hover:border-amber-300 transition-all">
+                        Óxido Nitroso (N₂O)
+                    </button>
+                </div>
+                
+                <div class="md:w-2/3">
+                    <div id="info-ch4" class="agro-info bg-amber-50 rounded-2xl p-8 border border-amber-200">
+                        <div class="flex items-center gap-4 mb-6">
+                            <span class="text-5xl">🐄🌾</span>
+                            <h3 class="text-3xl font-bold text-amber-900">Dinámica del Metano</h3>
+                        </div>
+                        <div class="space-y-4 text-amber-950 text-lg">
+                            <p><strong>Procesos Anaeróbicos:</strong> El metano se genera en ambientes carentes de oxígeno molecular (O₂).</p>
+                            <p><strong>Fuentes Primarias:</strong>
+                                <ul class="list-disc pl-6 mt-2 space-y-1">
+                                    <li><strong>Fermentación Entérica:</strong> Proceso digestivo de los rumiantes (vacas, ovejas) donde los microbios del rumen descomponen la materia vegetal.</li>
+                                    <li><strong>Cultivos de Arroz:</strong> Suelos inundados que propician la descomposición anaeróbica.</li>
+                                </ul>
+                            </p>
+                            <div class="mt-6 p-4 bg-white rounded-lg border-l-4 border-amber-500">
+                                <p class="text-sm font-bold">Impacto GWP:</p>
+                                <p class="text-sm">Atrapa entre <strong>28 y 36 veces</strong> más calor que el CO₂ a lo largo de 100 años.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="info-n2o" class="agro-info hidden bg-orange-50 rounded-2xl p-8 border border-orange-200">
+                        <div class="flex items-center gap-4 mb-6">
+                            <span class="text-5xl">🚜🌱</span>
+                            <h3 class="text-3xl font-bold text-orange-900">Dinámica del Óxido Nitroso</h3>
+                        </div>
+                        <div class="space-y-4 text-orange-950 text-lg">
+                            <p><strong>Fertilización Intensiva:</strong> Producido por el uso excesivo de fertilizantes nitrogenados (orgánicos y sintéticos) en suelos agrícolas.</p>
+                            <p><strong>Denitrificación:</strong> Proceso biológico donde bacterias convierten nitratos en gas; en condiciones ineficientes libera N₂O en lugar de Nitrógeno neutro (N₂).</p>
+                            
+                            <div class="mt-6 p-4 bg-white rounded-lg border-l-4 border-emerald-500">
+                                <p class="text-sm font-bold text-emerald-800">Biotecnología de Mitigación:</p>
+                                <p class="text-sm">Uso de <strong>inoculantes microbianos</strong> (cepas de rizobios) que poseen la enzima <strong>óxido nitroso reductasa (nosZ)</strong>. Esta tecnología permite a los microbios completar la conversión de N₂O a N₂ inofensivo, reduciendo la huella de carbono del cultivo.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-fluor" class="tab-content bg-white rounded-2xl shadow-sm border border-stone-200 p-6 md:p-10">
+            <div class="mb-8">
+                <h2 class="text-3xl font-bold text-sky-700 mb-4">Gases Fluorados e Industria Sintética ❄️</h2>
+                <p class="text-stone-600 leading-relaxed text-lg">
+                    Aquí descubrirás los compuestos climáticos más persistentes. A diferencia de otros GEI, los gases fluorados son <strong>100% de síntesis industrial</strong> (no existen en la naturaleza). Revisa el gráfico de barras horizontales para dimensionar su extrema durabilidad en la atmósfera, lo que garantiza que sus efectos nocivos perdurarán por milenios incluso si detuviéramos sus emisiones hoy.
+                </p>
+            </div>
+
+            <div class="grid md:grid-cols-3 gap-8 items-center">
+                <div class="md:col-span-1 space-y-6">
+                    <div class="bg-sky-50 p-6 rounded-xl border border-sky-200">
+                        <h3 class="font-bold text-xl text-sky-900 mb-2">HFCs (Hidrofluorocarbonos)</h3>
+                        <p class="text-sky-800 text-sm">Usados en sistemas de refrigeración, aire acondicionado y aerosoles. Sustituyeron a los CFCs que dañaban el ozono, pero resultaron ser potentes GEI.</p>
+                    </div>
+                    <div class="bg-indigo-50 p-6 rounded-xl border border-indigo-200">
+                        <h3 class="font-bold text-xl text-indigo-900 mb-2">Trifluoruro de Nitrógeno (NF₃)</h3>
+                        <p class="text-indigo-800 text-sm">Clave en la manufactura tecnológica moderna: fabricación de semiconductores, pantallas planas y paneles solares.</p>
+                    </div>
+                </div>
+                <div class="md:col-span-2">
+                    <h3 class="text-center font-bold text-stone-700 mb-2">Persistencia en la Atmósfera (Años)</h3>
+                    <div class="chart-container">
+                        <canvas id="fluorChart"></canvas>
+                    </div>
+                    <p class="text-center text-xs text-stone-500 mt-4">El SF₆ (Hexafluoruro de azufre) perdura 3,200 años atrapando calor de forma extremadamente eficaz.</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-stone-900 text-stone-400 py-6 text-center text-sm">
+        <p>Síntesis de Información Interactiva - Ciencias Ambientales</p>
+    </footer>
+
+    <script>
+        // State Management
+        let currentTab = 'tab-general';
+        let chartsInitialized = {
+            general: false,
+            fosiles: false,
+            fluor: false
+        };
+
+        // Navigation Logic
+        function openTab(tabId) {
+            // Update buttons
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active', 'bg-stone-200');
+                btn.classList.add('bg-white'); // default background
+                
+                // Reset specific active states
+                if(btn.id === 'btn-general') { btn.classList.remove('bg-stone-200'); btn.classList.add('bg-stone-100');}
+                if(btn.id === 'btn-fosiles') btn.classList.remove('bg-rose-50', 'text-rose-700');
+                if(btn.id === 'btn-bosques') btn.classList.remove('bg-emerald-50', 'text-emerald-700');
+                if(btn.id === 'btn-agro') btn.classList.remove('bg-amber-50', 'text-amber-700');
+                if(btn.id === 'btn-fluor') btn.classList.remove('bg-sky-50', 'text-sky-700');
+            });
+            
+            const activeBtn = document.getElementById(`btn-${tabId.split('-')[1]}`);
+            activeBtn.classList.add('active');
+            
+            // Apply specific active styling based on tab
+            if(tabId === 'tab-general') activeBtn.classList.add('bg-stone-200');
+            if(tabId === 'tab-fosiles') activeBtn.classList.add('bg-rose-50', 'text-rose-700');
+            if(tabId === 'tab-bosques') activeBtn.classList.add('bg-emerald-50', 'text-emerald-700');
+            if(tabId === 'tab-agro') activeBtn.classList.add('bg-amber-50', 'text-amber-700');
+            if(tabId === 'tab-fluor') activeBtn.classList.add('bg-sky-50', 'text-sky-700');
+
+            // Update content visibility
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            document.getElementById(tabId).classList.add('active');
+            currentTab = tabId;
+
+            // Initialize charts only when visible to prevent canvas 0x0 size issues
+            initCharts();
+        }
+
+        // Agriculture Toggle Logic
+        function showAgroInfo(type) {
+            // Update buttons
+            document.querySelectorAll('.agro-btn').forEach(btn => {
+                btn.classList.remove('bg-amber-500', 'text-white', 'border-amber-500', 'bg-orange-500', 'border-orange-500');
+                btn.classList.add('bg-white', 'text-stone-600', 'border-stone-200');
+            });
+
+            const activeBtn = document.getElementById(`btn-${type}`);
+            if(type === 'ch4') {
+                activeBtn.classList.remove('bg-white', 'text-stone-600', 'border-stone-200');
+                activeBtn.classList.add('bg-amber-500', 'text-white', 'border-amber-500');
+            } else {
+                activeBtn.classList.remove('bg-white', 'text-stone-600', 'border-stone-200');
+                activeBtn.classList.add('bg-orange-500', 'text-white', 'border-orange-500');
+            }
+
+            // Update info blocks
+            document.querySelectorAll('.agro-info').forEach(info => {
+                info.classList.add('hidden');
+            });
+            document.getElementById(`info-${type}`).classList.remove('hidden');
+        }
+
+        // Chart.js Implementations
+        Chart.defaults.font.family = "'Inter', sans-serif";
+        Chart.defaults.color = '#57534e';
+
+        function initCharts() {
+            if (currentTab === 'tab-general' && !chartsInitialized.general) {
+                renderGWPChart();
+                chartsInitialized.general = true;
+            } else if (currentTab === 'tab-fosiles' && !chartsInitialized.fosiles) {
+                renderFossilCharts();
+                chartsInitialized.fosiles = true;
+            } else if (currentTab === 'tab-fluor' && !chartsInitialized.fluor) {
+                renderFluorChart();
+                chartsInitialized.fluor = true;
+            }
+        }
+
+        function renderGWPChart() {
+            const ctx = document.getElementById('gwpChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['CO₂ (Referencia)', 'Metano (CH₄)', 'Óxido Nitroso (N₂O)', 'HFCs (Promedio)', 'SF₆'],
+                    datasets: [{
+                        label: 'Potencial de Calentamiento Global (GWP a 100 años)',
+                        data: [1, 28, 265, 3000, 23500],
+                        backgroundColor: [
+                            '#a8a29e', // CO2
+                            '#f59e0b', // CH4
+                            '#f97316', // N2O
+                            '#38bdf8', // HFC
+                            '#818cf8'  // SF6
+                        ],
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return `GWP: ${context.parsed.y}x más que el CO₂`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            type: 'logarithmic',
+                            title: { display: true, text: 'GWP (Escala Logarítmica)', font: { weight: 'bold' } },
+                            ticks: {
+                                callback: function(value, index, values) {
+                                    if (value === 1 || value === 10 || value === 100 || value === 1000 || value === 10000) {
+                                        return value;
+                                    }
+                                    return null;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderFossilCharts() {
+            const ctxGhg = document.getElementById('ghgChart').getContext('2d');
+            new Chart(ctxGhg, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Combustibles Fósiles', 'Otras Fuentes'],
+                    datasets: [{
+                        data: [75, 25],
+                        backgroundColor: ['#e11d48', '#fee2e2'],
+                        borderWidth: 0,
+                        cutout: '75%'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${c.parsed}% de GEI` } } }
+                }
+            });
+
+            const ctxCo2 = document.getElementById('co2Chart').getContext('2d');
+            new Chart(ctxCo2, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Quema de Fósiles', 'Otras Fuentes de CO₂'],
+                    datasets: [{
+                        data: [90, 10],
+                        backgroundColor: ['#57534e', '#e7e5e4'],
+                        borderWidth: 0,
+                        cutout: '75%'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${c.parsed}% de CO₂` } } }
+                }
+            });
+        }
+
+        function renderFluorChart() {
+            const ctx = document.getElementById('fluorChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'bar',
+                indexAxis: 'y',
+                data: {
+                    labels: ['HFCs (Promedio)', 'NF₃', 'PFCs (Promedio)', 'SF₆'],
+                    datasets: [{
+                        label: 'Persistencia Atmosférica (Años)',
+                        data: [270, 740, 2600, 3200],
+                        backgroundColor: '#0ea5e9',
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        x: {
+                            title: { display: true, text: 'Años en la atmósfera', font: { weight: 'bold' } }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Initialize general chart on first load
+        window.onload = () => {
+            initCharts();
+        };
+
+    </script>
+</body>
+</html>
